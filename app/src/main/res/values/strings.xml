@@ -22,8 +22,8 @@
     <!-- Viewer screen -->
     <string name="viewer_loading">Loading PDF…</string>
     <string name="viewer_error">This PDF could not be opened</string>
-    <string name="viewer_page_indicator">Page %1$d of %2$d</string>
     <string name="viewer_page_count">%1$d pages</string>
+    <string name="viewer_page_indicator">Page %1$d of %2$d</string>
     <string name="back">Back</string>
 
     <!-- Import -->
