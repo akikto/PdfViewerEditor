@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">PDF Viewer &amp; Editor</string>
+
+    <!-- File list screen -->
+    <string name="file_list_title">My PDFs</string>
+    <string name="empty_state_title">No PDFs yet</string>
+    <string name="empty_state_subtitle">Import a PDF from your device to get started</string>
+    <string name="import_pdf">Import PDF</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_share">Share</string>
+    <string name="action_open">Open</string>
+    <string name="more_options">More options</string>
+
+    <!-- Rename dialog -->
+    <string name="rename_dialog_title">Rename PDF</string>
+    <string name="rename_dialog_label">File name</string>
+    <string name="rename_dialog_confirm">Rename</string>
+    <string name="rename_dialog_cancel">Cancel</string>
+    <string name="rename_error_empty">File name cannot be empty</string>
+    <string name="rename_error_duplicate">A file with this name already exists</string>
+
+    <!-- Viewer screen -->
+    <string name="viewer_loading">Loading PDF…</string>
+    <string name="viewer_error">This PDF could not be opened</string>
+    <string name="viewer_page_indicator">Page %1$d of %2$d</string>
+    <string name="viewer_page_count">%1$d pages</string>
+    <string name="back">Back</string>
+
+    <!-- Import -->
+    <string name="import_error">This PDF could not be imported</string>
+    <string name="import_success">PDF imported</string>
+</resources>
