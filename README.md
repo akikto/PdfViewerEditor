@@ -83,3 +83,10 @@ The local `pdfs/` folder is the single source of truth; the repository just list
 - No Firebase, no login/accounts, no ads, no subscriptions — none are used anywhere in this codebase.
 - No storage permissions are requested. Import uses `ActivityResultContracts.OpenDocument()` (Storage Access Framework), and sharing uses a `FileProvider` scoped to the app's own `pdfs/` folder.
 - Minification (`isMinifyEnabled`) is currently off for both build types to keep this early stage simple to debug; enable it for release builds once the app is closer to a store submission.
+
+## Build verification status
+
+The development sandbox this project was authored in has no Android SDK, no Gradle, no Kotlin compiler, and no network access — so a real `./gradlew build` / `./gradlew test` / `./gradlew lint` has **not** been run against this code yet. That first real build should happen in Android Studio (or CI) before this branch merges.
+
+In place of a real build, every file went through a manual verification pass: every Gradle version-catalog reference checked against its catalog entry, every XML file validated as well-formed, every manifest resource reference (`@mipmap`, `@drawable`, `@xml`, `@style`) checked against an actual resource, every `R.string.*` usage checked against `strings.xml`, and every Kotlin file traced by hand for import/type/API correctness. The `PdfStorageTest` assertions were also dry-run against a line-for-line re-implementation of `PdfStorage`'s logic in Python, and all 8 passed. This caught and fixed several real issues (see commit history) but is **not a substitute for compiling the code** — please run a real sync/build as the first step when you open this in Android Studio.
+

@@ -40,7 +40,9 @@ class LocalPdfRepository(
     override suspend fun importPdf(sourceUri: Uri, suggestedName: String?): Result<PdfFile> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val baseName = suggestedName?.substringBeforeLast(".pdf", suggestedName)
+                val baseName = suggestedName
+                    ?.substringBeforeLast(".pdf")
+                    ?.trim()
                     ?.ifBlank { null }
                     ?: "Imported PDF"
                 val targetFile = storage.uniqueFileFor(baseName)

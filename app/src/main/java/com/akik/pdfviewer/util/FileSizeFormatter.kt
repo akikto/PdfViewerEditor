@@ -11,7 +11,7 @@ fun formatFileSize(bytes: Long): String {
     val digitGroup = (ln(bytes.toDouble()) / ln(1024.0)).toInt().coerceIn(0, units.lastIndex)
     val value = bytes / 1024.0.pow(digitGroup)
     return if (digitGroup == 0) {
-        "${bytes} ${units[digitGroup]}"
+        "$bytes ${units[digitGroup]}"
     } else {
         String.format(Locale.US, "%.1f %s", value, units[digitGroup])
     }
