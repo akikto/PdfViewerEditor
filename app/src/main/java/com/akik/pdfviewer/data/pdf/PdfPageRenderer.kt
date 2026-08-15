@@ -76,6 +76,23 @@ class PdfPageRenderer(private val file: File) {
             }
         }
 
+    /**
+     * Returns page [pageIndex]'s true size in PDF points (not pixels) -
+     * needed by Crop and Add-text to convert on-screen bitmap coordinates
+     * back into the PDF's own coordinate space.
+     */
+    suspend fun getPageSizePt(pageIndex: Int): Result<Pair<Float, Float>> =
+        withContext(Dispatchers.IO) {
+            renderMutex.withLock {
+                runCatching {
+                    val renderer = pdfRenderer ?: error("Renderer is not open")
+                    renderer.openPage(pageIndex).use { page ->
+                        page.width.toFloat() to page.height.toFloat()
+                    }
+                }
+            }
+        }
+
     fun close() {
         bitmapCache.evictAll()
         pdfRenderer?.close()

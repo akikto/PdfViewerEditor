@@ -3,7 +3,12 @@ package com.akik.pdfviewer.di
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.akik.pdfviewer.ui.crop.CropViewModel
+import com.akik.pdfviewer.ui.edittext.EditTextViewModel
 import com.akik.pdfviewer.ui.filelist.FileListViewModel
+import com.akik.pdfviewer.ui.merge.MergeViewModel
+import com.akik.pdfviewer.ui.scan.ScanViewModel
+import com.akik.pdfviewer.ui.split.SplitViewModel
 import com.akik.pdfviewer.ui.viewer.PdfViewerViewModel
 
 /**
@@ -21,6 +26,21 @@ class ViewModelFactory(private val appContainer: AppContainer) : ViewModelProvid
 
             modelClass.isAssignableFrom(PdfViewerViewModel::class.java) ->
                 PdfViewerViewModel(appContainer.pdfRepository) as T
+
+            modelClass.isAssignableFrom(SplitViewModel::class.java) ->
+                SplitViewModel(appContainer.pdfRepository, appContainer.pdfOperationsRepository) as T
+
+            modelClass.isAssignableFrom(MergeViewModel::class.java) ->
+                MergeViewModel(appContainer.pdfRepository, appContainer.pdfOperationsRepository) as T
+
+            modelClass.isAssignableFrom(CropViewModel::class.java) ->
+                CropViewModel(appContainer.pdfRepository, appContainer.pdfOperationsRepository) as T
+
+            modelClass.isAssignableFrom(EditTextViewModel::class.java) ->
+                EditTextViewModel(appContainer.pdfRepository, appContainer.pdfOperationsRepository) as T
+
+            modelClass.isAssignableFrom(ScanViewModel::class.java) ->
+                ScanViewModel(appContainer.appContext, appContainer.pdfOperationsRepository) as T
 
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }

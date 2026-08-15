@@ -1,7 +1,9 @@
 package com.akik.pdfviewer.di
 
 import android.content.Context
+import com.akik.pdfviewer.data.local.LocalPdfOperationsRepository
 import com.akik.pdfviewer.data.local.LocalPdfRepository
+import com.akik.pdfviewer.domain.repository.PdfOperationsRepository
 import com.akik.pdfviewer.domain.repository.PdfRepository
 
 /**
@@ -10,5 +12,8 @@ import com.akik.pdfviewer.domain.repository.PdfRepository
  * a plain container keeps things simple and easy to follow.
  */
 class AppContainer(context: Context) {
-    val pdfRepository: PdfRepository = LocalPdfRepository(context)
+    val appContext: Context = context.applicationContext
+    val pdfRepository: PdfRepository = LocalPdfRepository(appContext)
+    val pdfOperationsRepository: PdfOperationsRepository =
+        LocalPdfOperationsRepository(appContext, pdfRepository)
 }

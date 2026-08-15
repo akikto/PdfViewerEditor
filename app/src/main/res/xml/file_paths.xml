@@ -2,4 +2,6 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Matches PdfStorage.PDFS_DIR_NAME; keep these in sync. -->
     <files-path name="pdfs" path="pdfs/" />
+    <!-- Matches ScanStorage.SCANS_DIR_NAME; holds temporary captured scan images. -->
+    <cache-path name="scans" path="scans/" />
 </paths>

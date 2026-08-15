@@ -50,7 +50,12 @@ import java.util.Date
 @Composable
 fun FileListScreen(
     viewModel: FileListViewModel,
-    onOpenPdf: (PdfFile) -> Unit
+    onOpenPdf: (PdfFile) -> Unit,
+    onSplitPdf: (PdfFile) -> Unit,
+    onCropPdf: (PdfFile) -> Unit,
+    onAddTextToPdf: (PdfFile) -> Unit,
+    onMergePdfs: () -> Unit,
+    onScanToPdf: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -64,9 +69,30 @@ fun FileListScreen(
         }
     }
 
+    var toolsMenuExpanded by remember { mutableStateOf(false) }
+
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text(stringResource(R.string.file_list_title)) })
+            TopAppBar(
+                title = { Text(stringResource(R.string.file_list_title)) },
+                actions = {
+                    Box {
+                        IconButton(onClick = { toolsMenuExpanded = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
+                        }
+                        DropdownMenu(expanded = toolsMenuExpanded, onDismissRequest = { toolsMenuExpanded = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.menu_merge_pdfs)) },
+                                onClick = { toolsMenuExpanded = false; onMergePdfs() }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.menu_scan_to_pdf)) },
+                                onClick = { toolsMenuExpanded = false; onScanToPdf() }
+                            )
+                        }
+                    }
+                }
+            )
         },
         floatingActionButton = {
             FloatingActionButton(onClick = { importLauncher.launch(arrayOf("application/pdf")) }) {
@@ -93,7 +119,10 @@ fun FileListScreen(
                         files = uiState.files,
                         onOpenPdf = onOpenPdf,
                         onRename = viewModel::startRename,
-                        onShare = { pdfFile -> sharePdf(context, viewModel.getShareUri(pdfFile)) }
+                        onShare = { pdfFile -> sharePdf(context, viewModel.getShareUri(pdfFile)) },
+                        onSplit = onSplitPdf,
+                        onCrop = onCropPdf,
+                        onAddText = onAddTextToPdf
                     )
                 }
             }
@@ -115,7 +144,10 @@ private fun PdfFileList(
     files: List<PdfFile>,
     onOpenPdf: (PdfFile) -> Unit,
     onRename: (PdfFile) -> Unit,
-    onShare: (PdfFile) -> Unit
+    onShare: (PdfFile) -> Unit,
+    onSplit: (PdfFile) -> Unit,
+    onCrop: (PdfFile) -> Unit,
+    onAddText: (PdfFile) -> Unit
 ) {
     LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
         items(files, key = { it.id }) { pdfFile ->
@@ -123,7 +155,10 @@ private fun PdfFileList(
                 pdfFile = pdfFile,
                 onOpen = { onOpenPdf(pdfFile) },
                 onRename = { onRename(pdfFile) },
-                onShare = { onShare(pdfFile) }
+                onShare = { onShare(pdfFile) },
+                onSplit = { onSplit(pdfFile) },
+                onCrop = { onCrop(pdfFile) },
+                onAddText = { onAddText(pdfFile) }
             )
         }
     }
@@ -134,7 +169,10 @@ private fun PdfListItem(
     pdfFile: PdfFile,
     onOpen: () -> Unit,
     onRename: () -> Unit,
-    onShare: () -> Unit
+    onShare: () -> Unit,
+    onSplit: () -> Unit,
+    onCrop: () -> Unit,
+    onAddText: () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val dateFormatter = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
@@ -173,6 +211,18 @@ private fun PdfListItem(
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_share)) },
                         onClick = { menuExpanded = false; onShare() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_split)) },
+                        onClick = { menuExpanded = false; onSplit() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_crop)) },
+                        onClick = { menuExpanded = false; onCrop() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.action_add_text)) },
+                        onClick = { menuExpanded = false; onAddText() }
                     )
                 }
             }

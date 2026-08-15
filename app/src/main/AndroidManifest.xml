@@ -8,6 +8,10 @@
         no runtime permissions on any supported API level.
     -->
 
+    <!-- Camera is used only for the Scan to PDF feature (capturing document pages). -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <application
         android:name=".PdfViewerApplication"
         android:allowBackup="true"

@@ -72,13 +72,34 @@ The local `pdfs/` folder is the single source of truth; the repository just list
 
 ## Testing
 
-`app/src/test/java/com/akik/pdfviewer/data/local/PdfStorageTest.kt` covers the pure file-naming logic (extension handling, filename sanitization, collision-safe renaming) on the plain JVM — no emulator needed. Run with:
+`app/src/test/java/com/akik/pdfviewer/data/local/PdfStorageTest.kt` covers the pure file-naming logic (extension handling, filename sanitization, collision-safe renaming) on the plain JVM — no emulator needed.
+
+`app/src/test/java/com/akik/pdfviewer/data/pdf/ops/` covers `PdfOperationNaming` (output filename conventions for split/merge/crop/edit/scan) and `PdfPageRangeParser` (Split's page-range validation) — also plain JVM, no PDFBox or Android dependency.
+
+Run with:
 
 ```
 ./gradlew testDebugUnitTest
 ```
 
-## Notes on this foundation build
+## Feature set (Edit, Split, Merge, Crop, Scan)
+
+All five planned PDF-writing features are implemented using **PDFBox-Android** (`com.tom-roush:pdfbox-android`), since Android's built-in `android.graphics.pdf.PdfRenderer` is read-only and cannot write PDFs. `PDFBoxResourceLoader.init()` runs once in `PdfViewerApplication.onCreate()`.
+
+- `data/pdf/ops/` holds one dedicated engine per operation (`PdfMergeEngine`, `PdfSplitEngine`, `PdfCropEngine`, `PdfTextEditEngine`, `ScanToPdfEngine` + `ScanImageProcessor`), each running off the main thread (`Dispatchers.Default`) and returning `Result<T>`.
+- `domain/repository/PdfOperationsRepository` + `data/local/LocalPdfOperationsRepository` wire those engines to the existing `PdfStorage` naming/collision logic and refresh `PdfRepository.pdfFiles` automatically — generated PDFs appear in the file list immediately, same as import.
+- Every operation reads its source file(s) and writes a **new** file; originals are never modified.
+- Split/Crop/Add-text currently act on a single page (first page for Crop/Edit, a user-chosen range for Split) to keep the touch UI on one screen — `PdfCropEngine.cropPages` already accepts multiple page indices if a future multi-page picker is added.
+- Scan to PDF downsamples and EXIF-rotation-corrects captured photos (`ScanImageProcessor`) before embedding them, so a multi-page scan doesn't produce an oversized PDF or spike memory.
+
+### Unicode / Bengali typed text
+
+`PdfTextEditEngine` embeds **Noto Sans Bengali** (`PDType0Font.load`, `embedSubset = true`) for all typed text — Bengali and Latin alike — instead of `PDType1Font.HELVETICA`, which only supports Latin/WinAnsi and throws on anything outside that range.
+
+The font binary (`app/src/main/assets/fonts/NotoSansBengali-Regular.ttf`) and its license file (`app/src/main/assets/fonts/OFL.txt`) are bundled directly in this repository — no download step is needed to use this feature. See `app/src/main/assets/fonts/ATTRIBUTION.md` for the required copyright/license notice.
+
+**Known residual limitation:** PDFBox draws each Unicode code point as its own glyph in sequence — it doesn't run an OpenType shaping engine (no GSUB/GPOS, unlike HarfBuzz). Simple Bengali text renders correctly, but visually complex conjunct consonant clusters may not compose exactly as they would in a browser or word processor.
+
 
 - No Firebase, no login/accounts, no ads, no subscriptions — none are used anywhere in this codebase.
 - No storage permissions are requested. Import uses `ActivityResultContracts.OpenDocument()` (Storage Access Framework), and sharing uses a `FileProvider` scoped to the app's own `pdfs/` folder.
@@ -89,4 +110,3 @@ The local `pdfs/` folder is the single source of truth; the repository just list
 The development sandbox this project was authored in has no Android SDK, no Gradle, no Kotlin compiler, and no network access — so a real `./gradlew build` / `./gradlew test` / `./gradlew lint` has **not** been run against this code yet. That first real build should happen in Android Studio (or CI) before this branch merges.
 
 In place of a real build, every file went through a manual verification pass: every Gradle version-catalog reference checked against its catalog entry, every XML file validated as well-formed, every manifest resource reference (`@mipmap`, `@drawable`, `@xml`, `@style`) checked against an actual resource, every `R.string.*` usage checked against `strings.xml`, and every Kotlin file traced by hand for import/type/API correctness. The `PdfStorageTest` assertions were also dry-run against a line-for-line re-implementation of `PdfStorage`'s logic in Python, and all 8 passed. This caught and fixed several real issues (see commit history) but is **not a substitute for compiling the code** — please run a real sync/build as the first step when you open this in Android Studio.
-

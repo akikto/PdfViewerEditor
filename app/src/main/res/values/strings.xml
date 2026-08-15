@@ -29,4 +29,47 @@
     <!-- Import -->
     <string name="import_error">This PDF could not be imported</string>
     <string name="import_success">PDF imported</string>
+
+    <!-- Split screen -->
+    <string name="split_title">Split PDF</string>
+    <string name="split_page_count">%1$d page(s)</string>
+    <string name="split_start_page">Start page</string>
+    <string name="split_end_page">End page</string>
+    <string name="split_action">Split</string>
+    <string name="split_success">Split PDF created</string>
+
+    <!-- Merge screen -->
+    <string name="merge_title">Merge PDFs</string>
+    <string name="merge_select_hint">Select PDFs to merge, then arrange their order</string>
+    <string name="merge_action">Merge</string>
+    <string name="merge_move_up">Move up</string>
+    <string name="merge_move_down">Move down</string>
+    <string name="merge_success">Merged PDF created</string>
+
+    <!-- Crop screen -->
+    <string name="crop_title">Crop PDF</string>
+    <string name="crop_action">Apply crop</string>
+    <string name="crop_success">Cropped PDF created</string>
+
+    <!-- Add text (Edit) screen -->
+    <string name="edit_text_title">Add Text</string>
+    <string name="edit_text_hint">Type text, then drag it into place</string>
+    <string name="edit_text_action">Save</string>
+    <string name="edit_text_success">PDF with added text created</string>
+
+    <!-- Scan screen -->
+    <string name="scan_title">Scan to PDF</string>
+    <string name="scan_capture_page">Capture page</string>
+    <string name="scan_create_pdf">Create PDF</string>
+    <string name="scan_pages_captured">%1$d page(s) captured</string>
+    <string name="scan_success">Scanned PDF created</string>
+    <string name="scan_camera_permission_needed">Camera permission is needed to scan pages</string>
+
+    <!-- Shared -->
+    <string name="action_split">Split</string>
+    <string name="action_crop">Crop</string>
+    <string name="action_add_text">Add text</string>
+    <string name="menu_merge_pdfs">Merge PDFs</string>
+    <string name="menu_scan_to_pdf">Scan to PDF</string>
+    <string name="action_remove">Remove</string>
 </resources>
