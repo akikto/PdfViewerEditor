@@ -1,5 +1,6 @@
 package com.akik.pdfviewer.data.local
 
+import com.akik.pdfviewer.domain.model.PdfCategory
 import java.io.File
 
 /**
@@ -15,31 +16,59 @@ class PdfStorage(baseDir: File) {
     /** Directory holding every PDF managed by this app. Created immediately if missing. */
     val pdfsDir: File = File(baseDir, PDFS_DIR_NAME).apply { if (!exists()) mkdirs() }
 
-    fun listPdfFiles(): List<File> =
-        pdfsDir.listFiles { file -> file.isFile && file.extension.equals("pdf", ignoreCase = true) }
-            ?.sortedByDescending { it.lastModified() }
-            .orEmpty()
+    /** Folder holding PDFs of [category]. Created if missing. */
+    fun dirFor(category: PdfCategory): File =
+        if (category.folderName.isEmpty()) {
+            pdfsDir
+        } else {
+            File(pdfsDir, category.folderName).apply { if (!exists()) mkdirs() }
+        }
 
-    /** Resolves a target [File] for [displayName], guaranteeing a `.pdf` extension. */
-    fun resolveFile(displayName: String): File {
+    /** Every managed PDF across all categories, newest first. */
+    fun listPdfFiles(): List<File> =
+        PdfCategory.entries
+            .flatMap { category ->
+                dirFor(category).listFiles { file ->
+                    file.isFile && file.extension.equals("pdf", ignoreCase = true)
+                }?.toList().orEmpty()
+            }
+            .sortedByDescending { it.lastModified() }
+
+    /** Which category folder [file] is in (files outside a known sub-folder count as documents). */
+    fun categoryOf(file: File): PdfCategory {
+        val parentName = file.parentFile?.name
+        return PdfCategory.entries.firstOrNull {
+            it.folderName.isNotEmpty() && it.folderName == parentName &&
+                file.parentFile?.parentFile?.canonicalPath == pdfsDir.canonicalPath
+        } ?: PdfCategory.DOCUMENT
+    }
+
+    /** True if [file] sits directly inside one of the managed category folders. */
+    fun isManaged(file: File): Boolean {
+        val parent = file.parentFile?.canonicalPath ?: return false
+        return PdfCategory.entries.any { dirFor(it).canonicalPath == parent }
+    }
+
+    /** Resolves a target [File] for [displayName] in [category], guaranteeing a `.pdf` extension. */
+    fun resolveFile(displayName: String, category: PdfCategory = PdfCategory.DOCUMENT): File {
         val safeName = sanitizeFileName(displayName)
         val nameWithExtension = if (safeName.endsWith(".pdf", ignoreCase = true)) {
             safeName
         } else {
             "$safeName.pdf"
         }
-        return File(pdfsDir, nameWithExtension)
+        return File(dirFor(category), nameWithExtension)
     }
 
     /** Returns a name guaranteed not to collide with an existing file, adding " (2)", " (3)"... as needed. */
-    fun uniqueFileFor(desiredDisplayName: String): File {
-        var candidate = resolveFile(desiredDisplayName)
+    fun uniqueFileFor(desiredDisplayName: String, category: PdfCategory = PdfCategory.DOCUMENT): File {
+        var candidate = resolveFile(desiredDisplayName, category)
         if (!candidate.exists()) return candidate
 
         val baseName = candidate.nameWithoutExtension
         var counter = 2
         while (candidate.exists()) {
-            candidate = resolveFile("$baseName ($counter)")
+            candidate = resolveFile("$baseName ($counter)", category)
             counter++
         }
         return candidate

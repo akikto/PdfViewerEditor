@@ -3,6 +3,7 @@ package com.akik.pdfviewer.ui.filelist
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.akik.pdfviewer.domain.model.PdfCategory
 import com.akik.pdfviewer.domain.model.PdfFile
 import com.akik.pdfviewer.domain.repository.PdfRepository
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +24,11 @@ class FileListViewModel(
         val deleteTarget: PdfFile? = null
     )
 
-    private data class SearchState(val query: String = "", val isActive: Boolean = false)
+    private data class SearchState(
+        val query: String = "",
+        val isActive: Boolean = false,
+        val category: PdfCategory? = null
+    )
 
     private val isLoading = MutableStateFlow(false)
     private val dialogState = MutableStateFlow(DialogState())
@@ -38,14 +43,15 @@ class FileListViewModel(
         userMessage
     ) { files, loading, dialogs, search, message ->
         val query = search.query.trim()
-        val filtered = if (query.isEmpty()) {
-            files
-        } else {
-            files.filter { it.displayName.contains(query, ignoreCase = true) }
-        }
+        val filtered = files
+            .filter { search.category == null || it.category == search.category }
+            .filter { query.isEmpty() || it.displayName.contains(query, ignoreCase = true) }
         FileListUiState(
             files = filtered,
             hasNoFilesAtAll = files.isEmpty(),
+            countsByCategory = files.groupingBy { it.category }.eachCount(),
+            totalCount = files.size,
+            selectedCategory = search.category,
             isLoading = loading,
             searchQuery = search.query,
             isSearchActive = search.isActive,
@@ -72,13 +78,14 @@ class FileListViewModel(
         }
     }
 
-    fun importPdf(uri: Uri, suggestedName: String?) {
+    fun importPdf(uri: Uri, suggestedName: String?, category: PdfCategory = PdfCategory.DOCUMENT) {
         viewModelScope.launch {
             isLoading.value = true
-            val result = repository.importPdf(uri, suggestedName)
+            val result = repository.importPdf(uri, suggestedName, category)
             isLoading.value = false
-            // Success is visible immediately as a new list item; only failures need a message.
-            result.exceptionOrNull()?.let { userMessage.value = it.message ?: "Import failed" }
+            result
+                .onSuccess { if (category == PdfCategory.BOOK) userMessage.value = "Added to Books" }
+                .onFailure { userMessage.value = it.message ?: "Import failed" }
         }
     }
 
@@ -93,7 +100,23 @@ class FileListViewModel(
     }
 
     fun closeSearch() {
-        searchState.value = SearchState()
+        searchState.value = searchState.value.copy(query = "", isActive = false)
+    }
+
+    // ---- Category filter ----
+
+    /** Shows only [category] (null = everything). Tapping the selected one again clears it. */
+    fun selectCategory(category: PdfCategory?) {
+        val current = searchState.value.category
+        searchState.value = searchState.value.copy(category = if (current == category) null else category)
+    }
+
+    fun moveToCategory(pdfFile: PdfFile, category: PdfCategory) {
+        viewModelScope.launch {
+            repository.moveToCategory(pdfFile, category)
+                .onSuccess { userMessage.value = "Moved to ${category.shelfName()}" }
+                .onFailure { userMessage.value = it.message ?: "Could not move the file" }
+        }
     }
 
     // ---- Rename ----
@@ -152,4 +175,11 @@ class FileListViewModel(
     fun consumeUserMessage() {
         userMessage.value = null
     }
+}
+
+/** English shelf name shown in the UI for a category. */
+fun PdfCategory.shelfName(): String = when (this) {
+    PdfCategory.DOCUMENT -> "PDFs"
+    PdfCategory.SCAN -> "Scans"
+    PdfCategory.BOOK -> "Books"
 }

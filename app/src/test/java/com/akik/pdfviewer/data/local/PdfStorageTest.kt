@@ -2,6 +2,7 @@ package com.akik.pdfviewer.data.local
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import com.akik.pdfviewer.domain.model.PdfCategory
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
@@ -115,5 +116,31 @@ class PdfStorageTest {
 
         assertEquals(false, PdfStorage.looksLikePdf(image))
         assertEquals(false, PdfStorage.looksLikePdf(empty))
+    }
+
+    @Test
+    fun `files in category folders are listed and classified`() {
+        val storage = newStorage()
+        storage.resolveFile("doc").writeText("%PDF-1.4")
+        storage.resolveFile("scan", PdfCategory.SCAN).writeText("%PDF-1.4")
+        storage.resolveFile("book", PdfCategory.BOOK).writeText("%PDF-1.4")
+
+        val files = storage.listPdfFiles()
+
+        assertEquals(3, files.size)
+        assertEquals(PdfCategory.DOCUMENT, storage.categoryOf(files.first { it.name == "doc.pdf" }))
+        assertEquals(PdfCategory.SCAN, storage.categoryOf(files.first { it.name == "scan.pdf" }))
+        assertEquals(PdfCategory.BOOK, storage.categoryOf(files.first { it.name == "book.pdf" }))
+        assertTrue(files.all { storage.isManaged(it) })
+    }
+
+    @Test
+    fun `uniqueFileFor only checks collisions inside the same category`() {
+        val storage = newStorage()
+        storage.resolveFile("Notes").writeText("%PDF-1.4")
+
+        val bookFile = storage.uniqueFileFor("Notes", PdfCategory.BOOK)
+
+        assertEquals("Notes.pdf", bookFile.name)
     }
 }

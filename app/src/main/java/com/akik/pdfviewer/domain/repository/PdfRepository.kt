@@ -1,6 +1,7 @@
 package com.akik.pdfviewer.domain.repository
 
 import android.net.Uri
+import com.akik.pdfviewer.domain.model.PdfCategory
 import com.akik.pdfviewer.domain.model.PdfFile
 import kotlinx.coroutines.flow.StateFlow
 import java.io.File
@@ -25,7 +26,14 @@ interface PdfRepository {
      * Copies the document at [sourceUri] (e.g. from a system file picker) into
      * local storage. Returns the newly imported [PdfFile] on success.
      */
-    suspend fun importPdf(sourceUri: Uri, suggestedName: String?): Result<PdfFile>
+    suspend fun importPdf(
+        sourceUri: Uri,
+        suggestedName: String?,
+        category: PdfCategory = PdfCategory.DOCUMENT
+    ): Result<PdfFile>
+
+    /** Moves [pdfFile] to another shelf (PDFs / Scans / Books), keeping its name if possible. */
+    suspend fun moveToCategory(pdfFile: PdfFile, category: PdfCategory): Result<PdfFile>
 
     /** Renames [pdfFile] to [newDisplayName] (the `.pdf` extension is managed automatically). */
     suspend fun renamePdf(pdfFile: PdfFile, newDisplayName: String): Result<PdfFile>

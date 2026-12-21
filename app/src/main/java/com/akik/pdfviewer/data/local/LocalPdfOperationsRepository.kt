@@ -9,6 +9,7 @@ import com.akik.pdfviewer.data.pdf.ops.PdfSplitEngine
 import com.akik.pdfviewer.data.pdf.ops.PdfTextEditEngine
 import com.akik.pdfviewer.data.pdf.ops.ScanToPdfEngine
 import com.akik.pdfviewer.domain.model.CropRectTopLeft
+import com.akik.pdfviewer.domain.model.PdfCategory
 import com.akik.pdfviewer.domain.model.PdfFile
 import com.akik.pdfviewer.domain.repository.PdfOperationsRepository
 import com.akik.pdfviewer.domain.repository.PdfRepository
@@ -47,7 +48,7 @@ class LocalPdfOperationsRepository(
     override suspend fun splitPdf(sourceFile: PdfFile, pageRange: IntRange): Result<PdfFile> {
         val inputFile = File(sourceFile.id)
         val baseName = PdfOperationNaming.splitOutputName(sourceFile.displayName, pageRange.first, pageRange.last)
-        val outputFile = storage.uniqueFileFor(baseName)
+        val outputFile = storage.uniqueFileFor(baseName, storage.categoryOf(inputFile))
 
         return splitEngine.extractRange(inputFile, pageRange, outputFile)
             .mapCatching { outputFile.toPdfFile() }
@@ -61,7 +62,7 @@ class LocalPdfOperationsRepository(
     ): Result<PdfFile> {
         val inputFile = File(sourceFile.id)
         val baseName = PdfOperationNaming.cropOutputName(sourceFile.displayName)
-        val outputFile = storage.uniqueFileFor(baseName)
+        val outputFile = storage.uniqueFileFor(baseName, storage.categoryOf(inputFile))
 
         return cropEngine.cropPages(inputFile, pageIndices, cropRect, outputFile)
             .mapCatching { outputFile.toPdfFile() }
@@ -79,7 +80,7 @@ class LocalPdfOperationsRepository(
     ): Result<PdfFile> {
         val inputFile = File(sourceFile.id)
         val baseName = PdfOperationNaming.editOutputName(sourceFile.displayName)
-        val outputFile = storage.uniqueFileFor(baseName)
+        val outputFile = storage.uniqueFileFor(baseName, storage.categoryOf(inputFile))
 
         return textEditEngine.addText(inputFile, pageIndex, text, xPt, yPt, fontSizePt, outputFile, colorRgb)
             .mapCatching { outputFile.toPdfFile() }
@@ -88,7 +89,7 @@ class LocalPdfOperationsRepository(
 
     override suspend fun createPdfFromScans(orderedImageFiles: List<File>, desiredName: String?): Result<PdfFile> {
         val baseName = desiredName?.trim()?.ifBlank { null } ?: PdfOperationNaming.scanOutputNameDefault()
-        val outputFile = storage.uniqueFileFor(baseName)
+        val outputFile = storage.uniqueFileFor(baseName, PdfCategory.SCAN)
 
         return scanEngine.createFromImages(orderedImageFiles, outputFile)
             .mapCatching { outputFile.toPdfFile() }
@@ -97,7 +98,7 @@ class LocalPdfOperationsRepository(
 
     override suspend fun rotatePages(sourceFile: PdfFile, pageIndices: List<Int>, degrees: Int): Result<PdfFile> {
         val inputFile = File(sourceFile.id)
-        val outputFile = storage.uniqueFileFor(PdfOperationNaming.rotateOutputName(sourceFile.displayName))
+        val outputFile = storage.uniqueFileFor(PdfOperationNaming.rotateOutputName(sourceFile.displayName), storage.categoryOf(inputFile))
 
         return pageEditEngine.rotatePages(inputFile, pageIndices, degrees, outputFile)
             .mapCatching { outputFile.toPdfFile() }
@@ -106,7 +107,7 @@ class LocalPdfOperationsRepository(
 
     override suspend fun deletePages(sourceFile: PdfFile, pageIndices: List<Int>): Result<PdfFile> {
         val inputFile = File(sourceFile.id)
-        val outputFile = storage.uniqueFileFor(PdfOperationNaming.deletePagesOutputName(sourceFile.displayName))
+        val outputFile = storage.uniqueFileFor(PdfOperationNaming.deletePagesOutputName(sourceFile.displayName), storage.categoryOf(inputFile))
 
         return pageEditEngine.deletePages(inputFile, pageIndices, outputFile)
             .mapCatching { outputFile.toPdfFile() }
@@ -119,7 +120,7 @@ class LocalPdfOperationsRepository(
         deletions: Set<Int>
     ): Result<PdfFile> {
         val inputFile = File(sourceFile.id)
-        val outputFile = storage.uniqueFileFor(PdfOperationNaming.organizeOutputName(sourceFile.displayName))
+        val outputFile = storage.uniqueFileFor(PdfOperationNaming.organizeOutputName(sourceFile.displayName), storage.categoryOf(inputFile))
 
         return pageEditEngine.applyPageChanges(inputFile, rotations, deletions, outputFile)
             .mapCatching { outputFile.toPdfFile() }
@@ -130,6 +131,7 @@ class LocalPdfOperationsRepository(
         id = absolutePath,
         displayName = nameWithoutExtension,
         sizeBytes = length(),
-        lastModified = lastModified()
+        lastModified = lastModified(),
+        category = storage.categoryOf(this)
     )
 }

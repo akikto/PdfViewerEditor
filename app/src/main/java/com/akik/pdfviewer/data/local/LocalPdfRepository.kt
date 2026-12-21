@@ -3,6 +3,7 @@ package com.akik.pdfviewer.data.local
 import android.content.Context
 import android.net.Uri
 import androidx.core.content.FileProvider
+import com.akik.pdfviewer.domain.model.PdfCategory
 import com.akik.pdfviewer.domain.model.PdfFile
 import com.akik.pdfviewer.domain.repository.PdfRepository
 import kotlinx.coroutines.Dispatchers
@@ -37,7 +38,11 @@ class LocalPdfRepository(
         }
     }
 
-    override suspend fun importPdf(sourceUri: Uri, suggestedName: String?): Result<PdfFile> =
+    override suspend fun importPdf(
+        sourceUri: Uri,
+        suggestedName: String?,
+        category: PdfCategory
+    ): Result<PdfFile> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val baseName = suggestedName
@@ -48,7 +53,7 @@ class LocalPdfRepository(
                     ?.trim()
                     ?.ifBlank { null }
                     ?: "Imported PDF"
-                val targetFile = storage.uniqueFileFor(baseName)
+                val targetFile = storage.uniqueFileFor(baseName, category)
 
                 try {
                     appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
@@ -74,7 +79,7 @@ class LocalPdfRepository(
                 val currentFile = File(pdfFile.id)
                 require(currentFile.exists()) { "File no longer exists" }
 
-                val targetFile = storage.resolveFile(newDisplayName)
+                val targetFile = storage.resolveFile(newDisplayName, storage.categoryOf(currentFile))
                 require(!targetFile.exists() || targetFile == currentFile) {
                     "A file with this name already exists"
                 }
@@ -92,14 +97,32 @@ class LocalPdfRepository(
         withContext(Dispatchers.IO) {
             runCatching {
                 val file = File(pdfFile.id)
-                // Only ever delete files inside the app's own PDFs folder.
-                require(file.parentFile?.canonicalPath == storage.pdfsDir.canonicalPath) {
+                // Only ever delete files inside the app's own PDF folders.
+                require(storage.isManaged(file)) {
                     "This file is not managed by the app"
                 }
                 if (file.exists()) {
                     require(file.delete()) { "Could not delete the file" }
                 }
                 refresh()
+            }
+        }
+
+    override suspend fun moveToCategory(pdfFile: PdfFile, category: PdfCategory): Result<PdfFile> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val currentFile = File(pdfFile.id)
+                require(currentFile.exists()) { "File no longer exists" }
+                require(storage.isManaged(currentFile)) { "This file is not managed by the app" }
+                if (storage.categoryOf(currentFile) == category) return@runCatching currentFile.toPdfFile()
+
+                val targetFile = storage.uniqueFileFor(currentFile.nameWithoutExtension, category)
+                if (!currentFile.renameTo(targetFile)) {
+                    // renameTo can fail across mount points; fall back to copy + delete.
+                    currentFile.copyTo(targetFile)
+                    currentFile.delete()
+                }
+                targetFile.toPdfFile().also { refresh() }
             }
         }
 
@@ -112,6 +135,7 @@ class LocalPdfRepository(
         id = absolutePath,
         displayName = nameWithoutExtension,
         sizeBytes = length(),
-        lastModified = lastModified()
+        lastModified = lastModified(),
+        category = storage.categoryOf(this)
     )
 }
