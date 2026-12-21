@@ -24,6 +24,8 @@ captures/
 # Keystores (never commit signing keys)
 *.jks
 *.keystore
+# Shared debug key so every CI build can update the installed app (debug only, never for release).
+!app/debug.keystore
 
 # Log/OS files
 *.log

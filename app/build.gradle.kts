@@ -21,7 +21,22 @@ android {
         }
     }
 
+    // A fixed debug key committed to the repo, so every CI-built debug APK has the
+    // same signature and installs as an update over the previous one.
+    // Debug builds only - a release key must never be committed.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
