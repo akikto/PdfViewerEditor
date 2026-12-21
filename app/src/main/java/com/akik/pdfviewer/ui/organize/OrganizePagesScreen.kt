@@ -19,8 +19,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.RotateLeft
-import androidx.compose.material.icons.filled.RotateRight
+import androidx.compose.material.icons.automirrored.filled.RotateLeft
+import androidx.compose.material.icons.automirrored.filled.RotateRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.SelectAll
@@ -112,12 +112,12 @@ fun OrganizePagesScreen(
                         label = stringResource(R.string.organize_rotate_left),
                         enabled = hasSelection && !busy,
                         onClick = { viewModel.rotateSelected(-90) }
-                    ) { Icon(Icons.Filled.RotateLeft, contentDescription = null) }
+                    ) { Icon(Icons.AutoMirrored.Filled.RotateLeft, contentDescription = null) }
                     BottomAction(
                         label = stringResource(R.string.organize_rotate_right),
                         enabled = hasSelection && !busy,
                         onClick = { viewModel.rotateSelected(90) }
-                    ) { Icon(Icons.Filled.RotateRight, contentDescription = null) }
+                    ) { Icon(Icons.AutoMirrored.Filled.RotateRight, contentDescription = null) }
                     BottomAction(
                         label = stringResource(R.string.organize_delete_restore),
                         enabled = hasSelection && !busy,
