@@ -7,6 +7,7 @@ import com.akik.pdfviewer.ui.crop.CropViewModel
 import com.akik.pdfviewer.ui.edittext.EditTextViewModel
 import com.akik.pdfviewer.ui.filelist.FileListViewModel
 import com.akik.pdfviewer.ui.merge.MergeViewModel
+import com.akik.pdfviewer.ui.organize.OrganizePagesViewModel
 import com.akik.pdfviewer.ui.scan.ScanViewModel
 import com.akik.pdfviewer.ui.split.SplitViewModel
 import com.akik.pdfviewer.ui.viewer.PdfViewerViewModel
@@ -38,6 +39,9 @@ class ViewModelFactory(private val appContainer: AppContainer) : ViewModelProvid
 
             modelClass.isAssignableFrom(EditTextViewModel::class.java) ->
                 EditTextViewModel(appContainer.pdfRepository, appContainer.pdfOperationsRepository) as T
+
+            modelClass.isAssignableFrom(OrganizePagesViewModel::class.java) ->
+                OrganizePagesViewModel(appContainer.pdfRepository, appContainer.pdfOperationsRepository) as T
 
             modelClass.isAssignableFrom(ScanViewModel::class.java) ->
                 ScanViewModel(appContainer.appContext, appContainer.pdfOperationsRepository) as T

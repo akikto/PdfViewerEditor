@@ -13,9 +13,17 @@ import kotlinx.coroutines.launch
 
 data class PdfViewerUiState(
     val isLoading: Boolean = true,
+    val title: String = "",
     val pageCount: Int = 0,
     val errorMessage: String? = null
 )
+
+/**
+ * How many rendered pages the viewer keeps in memory at once. Pages that
+ * scroll far away are dropped and simply re-rendered if the user scrolls
+ * back, so even a 1000-page PDF never holds more than this many bitmaps.
+ */
+private const val MAX_PAGES_IN_MEMORY = 8
 
 class PdfViewerViewModel(
     private val repository: PdfRepository
@@ -37,7 +45,7 @@ class PdfViewerViewModel(
 
         val pdfFile = PdfFile(
             id = filePath,
-            displayName = filePath.substringAfterLast('/'),
+            displayName = filePath.substringAfterLast('/').removeSuffix(".pdf"),
             sizeBytes = 0L,
             lastModified = 0L
         )
@@ -46,11 +54,12 @@ class PdfViewerViewModel(
         renderer = pageRenderer
 
         viewModelScope.launch {
-            _uiState.value = PdfViewerUiState(isLoading = true)
+            val title = pdfFile.displayName
+            _uiState.value = PdfViewerUiState(isLoading = true, title = title)
             val result = pageRenderer.open()
             _uiState.value = result.fold(
-                onSuccess = { pageCount -> PdfViewerUiState(isLoading = false, pageCount = pageCount) },
-                onFailure = { PdfViewerUiState(isLoading = false, errorMessage = it.message) }
+                onSuccess = { pageCount -> PdfViewerUiState(isLoading = false, title = title, pageCount = pageCount) },
+                onFailure = { PdfViewerUiState(isLoading = false, title = title, errorMessage = it.message) }
             )
         }
     }
@@ -62,7 +71,16 @@ class PdfViewerViewModel(
         viewModelScope.launch {
             pageRenderer.renderPage(pageIndex, targetWidthPx)
                 .onSuccess { bitmap ->
-                    _pageBitmaps.value = _pageBitmaps.value + (pageIndex to bitmap)
+                    val updated = _pageBitmaps.value + (pageIndex to bitmap)
+                    _pageBitmaps.value = if (updated.size > MAX_PAGES_IN_MEMORY) {
+                        // Keep the pages closest to the one just rendered (i.e. around the viewport).
+                        updated.entries
+                            .sortedBy { kotlin.math.abs(it.key - pageIndex) }
+                            .take(MAX_PAGES_IN_MEMORY)
+                            .associate { it.key to it.value }
+                    } else {
+                        updated
+                    }
                 }
         }
     }

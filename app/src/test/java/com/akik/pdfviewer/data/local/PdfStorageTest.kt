@@ -95,4 +95,25 @@ class PdfStorageTest {
         assertEquals(1, result.size)
         assertEquals("Notes.pdf", result.first().name)
     }
+
+    @Test
+    fun `looksLikePdf accepts a file with the PDF signature`() {
+        val storage = newStorage()
+        val file = storage.resolveFile("real")
+        file.writeText("%PDF-1.7\n%binary junk")
+
+        assertTrue(PdfStorage.looksLikePdf(file))
+    }
+
+    @Test
+    fun `looksLikePdf rejects non-PDF and empty files`() {
+        val storage = newStorage()
+        val image = storage.resolveFile("fake")
+        image.writeBytes(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0, 0x10))
+        val empty = storage.resolveFile("empty")
+        empty.writeText("")
+
+        assertEquals(false, PdfStorage.looksLikePdf(image))
+        assertEquals(false, PdfStorage.looksLikePdf(empty))
+    }
 }

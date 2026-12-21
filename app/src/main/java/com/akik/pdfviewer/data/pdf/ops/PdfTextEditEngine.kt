@@ -5,6 +5,7 @@ import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.PDPageContentStream
 import com.tom_roush.pdfbox.pdmodel.font.PDFont
 import com.tom_roush.pdfbox.pdmodel.font.PDType0Font
+import com.tom_roush.pdfbox.util.Matrix
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -49,6 +50,12 @@ class PdfTextEditEngine(private val appContext: Context) {
     @Volatile
     private var cachedFontBytes: ByteArray? = null
 
+    /**
+     * [xPt]/[yPt] are the top-left corner of the text block in display space
+     * (top-left origin of the page as shown on screen, after CropBox and
+     * /Rotate). [text] may contain line breaks; each line is drawn below the
+     * previous one. [colorRgb] is a 0xRRGGBB colour.
+     */
     suspend fun addText(
         inputFile: File,
         pageIndex: Int,
@@ -56,10 +63,13 @@ class PdfTextEditEngine(private val appContext: Context) {
         xPt: Float,
         yPt: Float,
         fontSizePt: Float,
-        outputFile: File
+        outputFile: File,
+        colorRgb: Int = 0x000000
     ): Result<Unit> = withContext(Dispatchers.Default) {
         runCatching {
-            require(text.isNotBlank()) { "Enter some text to add" }
+            val lines = PdfTextLayout.splitIntoLines(text)
+            require(lines.any { it.isNotBlank() }) { "Enter some text to add" }
+            require(fontSizePt > 0f) { "Font size must be positive" }
 
             val fontBytes = loadFontBytes()
 
@@ -70,10 +80,7 @@ class PdfTextEditEngine(private val appContext: Context) {
                 }
 
                 val page = document.getPage(pageIndex)
-                val pageHeight = page.mediaBox.height
-                // Flip the top-left-origin position (matches the on-screen bitmap)
-                // into PDF's bottom-left-origin coordinate space.
-                val pdfY = pageHeight - yPt
+                val geometry = page.geometry()
 
                 // A fresh PDType0Font must be created per PDDocument (fonts are
                 // tied to the document they're embedded into), so this loads
@@ -84,6 +91,12 @@ class PdfTextEditEngine(private val appContext: Context) {
                     true // embedSubset: only embed glyphs actually used
                 )
 
+                // The UI positions the *top* of the text, but PDF text is drawn
+                // from its baseline, so move down by the font's ascent.
+                val ascentPt = fontAscentPt(font, fontSizePt)
+                val leadingPt = fontSizePt * LINE_SPACING
+                val angle = Math.toRadians(geometry.textAngleDegrees.toDouble())
+
                 val contentStream = PDPageContentStream(
                     document,
                     page,
@@ -92,11 +105,21 @@ class PdfTextEditEngine(private val appContext: Context) {
                     true
                 )
                 try {
-                    contentStream.beginText()
-                    contentStream.setFont(font, fontSizePt)
-                    contentStream.newLineAtOffset(xPt, pdfY)
-                    contentStream.showText(text)
-                    contentStream.endText()
+                    contentStream.setNonStrokingColor(
+                        ((colorRgb shr 16) and 0xFF) / 255f,
+                        ((colorRgb shr 8) and 0xFF) / 255f,
+                        (colorRgb and 0xFF) / 255f
+                    )
+                    lines.forEachIndexed { lineIndex, line ->
+                        if (line.isEmpty()) return@forEachIndexed
+                        val baselineDisplayY = yPt + ascentPt + lineIndex * leadingPt
+                        val (userX, userY) = geometry.displayToUser(xPt, baselineDisplayY)
+                        contentStream.beginText()
+                        contentStream.setFont(font, fontSizePt)
+                        contentStream.setTextMatrix(Matrix.getRotateInstance(angle, userX, userY))
+                        contentStream.showText(line)
+                        contentStream.endText()
+                    }
                 } finally {
                     contentStream.close()
                 }
@@ -127,5 +150,17 @@ class PdfTextEditEngine(private val appContext: Context) {
 
     companion object {
         const val FONT_ASSET_PATH = "fonts/NotoSansBengali-Regular.ttf"
+
+        /** Line height as a multiple of the font size. */
+        const val LINE_SPACING = PdfTextLayout.LINE_SPACING
+
+        /** Fallback ascent (fraction of font size) when the font has no usable descriptor. */
+        private const val DEFAULT_ASCENT_RATIO = 0.8f
+
+        private fun fontAscentPt(font: PDFont, fontSizePt: Float): Float {
+            val ascent = font.fontDescriptor?.ascent ?: 0f
+            val ratio = if (ascent > 0f) ascent / 1000f else DEFAULT_ASCENT_RATIO
+            return ratio * fontSizePt
+        }
     }
 }

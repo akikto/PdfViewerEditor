@@ -1,6 +1,12 @@
 package com.akik.pdfviewer.navigation
 
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
@@ -12,10 +18,14 @@ import com.akik.pdfviewer.ui.crop.CropScreen
 import com.akik.pdfviewer.ui.crop.CropViewModel
 import com.akik.pdfviewer.ui.edittext.EditTextScreen
 import com.akik.pdfviewer.ui.edittext.EditTextViewModel
+import com.akik.pdfviewer.ui.filelist.FileActions
 import com.akik.pdfviewer.ui.filelist.FileListScreen
 import com.akik.pdfviewer.ui.filelist.FileListViewModel
+import com.akik.pdfviewer.ui.filelist.queryDisplayName
 import com.akik.pdfviewer.ui.merge.MergeScreen
 import com.akik.pdfviewer.ui.merge.MergeViewModel
+import com.akik.pdfviewer.ui.organize.OrganizePagesScreen
+import com.akik.pdfviewer.ui.organize.OrganizePagesViewModel
 import com.akik.pdfviewer.ui.scan.ScanScreen
 import com.akik.pdfviewer.ui.scan.ScanViewModel
 import com.akik.pdfviewer.ui.split.SplitScreen
@@ -26,9 +36,34 @@ import com.akik.pdfviewer.ui.viewer.PdfViewerViewModel
 @Composable
 fun PdfNavGraph(
     appContainer: AppContainer,
+    incomingPdfUri: Uri? = null,
+    onIncomingPdfHandled: () -> Unit = {},
     navController: NavHostController = rememberNavController()
 ) {
     val viewModelFactory = ViewModelFactory(appContainer)
+    val context = LocalContext.current
+    val currentOnIncomingHandled by rememberUpdatedState(onIncomingPdfHandled)
+
+    // "Open with" from another app: copy the PDF into local storage, then show it.
+    LaunchedEffect(incomingPdfUri) {
+        val uri = incomingPdfUri ?: return@LaunchedEffect
+        val result = appContainer.pdfRepository.importPdf(uri, queryDisplayName(uri, context))
+        result
+            .onSuccess { pdfFile ->
+                navController.navigate(Destination.Viewer.createRoute(pdfFile.id)) {
+                    popUpTo(Destination.FileList.route)
+                    launchSingleTop = true
+                }
+            }
+            .onFailure { error ->
+                Toast.makeText(
+                    context,
+                    error.message ?: "This PDF could not be opened",
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        currentOnIncomingHandled()
+    }
 
     NavHost(
         navController = navController,
@@ -38,18 +73,13 @@ fun PdfNavGraph(
             val viewModel: FileListViewModel = viewModel(factory = viewModelFactory)
             FileListScreen(
                 viewModel = viewModel,
-                onOpenPdf = { pdfFile ->
-                    navController.navigate(Destination.Viewer.createRoute(pdfFile.id))
-                },
-                onSplitPdf = { pdfFile ->
-                    navController.navigate(Destination.Split.createRoute(pdfFile.id))
-                },
-                onCropPdf = { pdfFile ->
-                    navController.navigate(Destination.Crop.createRoute(pdfFile.id))
-                },
-                onAddTextToPdf = { pdfFile ->
-                    navController.navigate(Destination.EditText.createRoute(pdfFile.id))
-                },
+                fileActions = FileActions(
+                    onOpen = { navController.navigate(Destination.Viewer.createRoute(it.id)) },
+                    onSplit = { navController.navigate(Destination.Split.createRoute(it.id)) },
+                    onCrop = { navController.navigate(Destination.Crop.createRoute(it.id)) },
+                    onAddText = { navController.navigate(Destination.EditText.createRoute(it.id)) },
+                    onOrganizePages = { navController.navigate(Destination.OrganizePages.createRoute(it.id)) }
+                ),
                 onMergePdfs = {
                     navController.navigate(Destination.Merge.route)
                 },
@@ -103,6 +133,19 @@ fun PdfNavGraph(
                 .orEmpty()
             val viewModel: EditTextViewModel = viewModel(factory = viewModelFactory)
             EditTextScreen(
+                filePath = filePath,
+                viewModel = viewModel,
+                onBack = { navController.popBackStack() },
+                onDone = { navController.popBackStack() }
+            )
+        }
+
+        composable(Destination.OrganizePages.route) { backStackEntry ->
+            val filePath = backStackEntry.arguments
+                ?.getString(Destination.OrganizePages.ARG_FILE_PATH)
+                .orEmpty()
+            val viewModel: OrganizePagesViewModel = viewModel(factory = viewModelFactory)
+            OrganizePagesScreen(
                 filePath = filePath,
                 viewModel = viewModel,
                 onBack = { navController.popBackStack() },

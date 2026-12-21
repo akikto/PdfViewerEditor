@@ -33,6 +33,11 @@ class ScanViewModel(
 
     private var pendingCaptureFile: File? = null
 
+    init {
+        // Drop photos left behind by an earlier scan session that was abandoned.
+        scanStorage.clear()
+    }
+
     /** Prepares a fresh destination file and returns its shareable Uri for the camera intent to write to. */
     fun prepareNextCaptureUri(): Uri {
         val file = scanStorage.newCaptureFile()
@@ -94,5 +99,11 @@ class ScanViewModel(
                 onFailure = { _uiState.value.copy(isProcessing = false, errorMessage = it.message) }
             )
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        // Leaving the screen ends the scan session; captured photos are temporary.
+        scanStorage.clear()
     }
 }

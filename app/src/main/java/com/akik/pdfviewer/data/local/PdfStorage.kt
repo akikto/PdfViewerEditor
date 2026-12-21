@@ -54,5 +54,18 @@ class PdfStorage(baseDir: File) {
 
     companion object {
         const val PDFS_DIR_NAME = "pdfs"
+
+        /**
+         * True if [file] starts with the `%PDF-` signature. The spec allows a
+         * little leading junk, so the first 1024 bytes are searched.
+         */
+        fun looksLikePdf(file: File): Boolean {
+            if (!file.isFile || file.length() < 5) return false
+            val header = ByteArray(1024)
+            val read = file.inputStream().use { it.read(header) }
+            if (read < 5) return false
+            val text = String(header, 0, read, Charsets.ISO_8859_1)
+            return text.contains("%PDF-")
+        }
     }
 }

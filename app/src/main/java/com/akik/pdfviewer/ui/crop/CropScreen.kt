@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -41,6 +44,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.akik.pdfviewer.R
+import com.akik.pdfviewer.ui.common.PageNavigator
+import com.akik.pdfviewer.ui.common.fitScale
 import kotlin.math.roundToInt
 
 private const val HANDLE_SIZE_DP = 24
@@ -84,15 +89,24 @@ fun CropScreen(
             val bitmap = uiState.pageBitmap
             val cropRect = uiState.cropRect
 
+            if (uiState.pageCount > 1) {
+                PageNavigator(
+                    pageIndex = uiState.pageIndex,
+                    pageCount = uiState.pageCount,
+                    enabled = !uiState.isProcessing,
+                    onPageSelected = viewModel::selectPage
+                )
+            }
+
             when {
                 uiState.isLoading -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator()
                     }
                 }
 
                 uiState.errorMessage != null && bitmap == null -> {
-                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                         Text(text = uiState.errorMessage ?: "", modifier = Modifier.padding(24.dp))
                     }
                 }
@@ -118,15 +132,34 @@ fun CropScreen(
                 )
             }
 
+            if (uiState.pageCount > 1) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                ) {
+                    Checkbox(
+                        checked = uiState.applyToAllPages,
+                        onCheckedChange = viewModel::setApplyToAllPages,
+                        enabled = !uiState.isProcessing
+                    )
+                    Text(stringResource(R.string.crop_apply_all_pages))
+                }
+            }
+
             Button(
                 onClick = viewModel::applyCrop,
-                enabled = !uiState.isProcessing && cropRect != null,
+                enabled = !uiState.isProcessing && !uiState.isLoading && cropRect != null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(16.dp)
             ) {
                 if (uiState.isProcessing) {
-                    CircularProgressIndicator(modifier = Modifier.padding(end = 8.dp))
+                    CircularProgressIndicator(
+                        modifier = Modifier
+                            .padding(end = 8.dp)
+                            .size(18.dp),
+                        strokeWidth = 2.dp
+                    )
                 }
                 Text(stringResource(R.string.crop_action))
             }
@@ -147,17 +180,24 @@ private fun CropCanvas(
     onCropRectChanged: (CropRectPx) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    BoxWithConstraints(modifier = modifier) {
+    // Drag callbacks live inside long-running pointerInput coroutines, so they
+    // must read the *latest* rect, not the one captured at first composition
+    // (otherwise each drag restarts from the initial rect and the handle jumps back).
+    val currentRect by rememberUpdatedState(cropRect)
+    val currentOnChanged by rememberUpdatedState(onCropRectChanged)
+
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.TopCenter) {
         val density = LocalDensity.current
-        val displayedWidthPx = with(density) { maxWidth.toPx() }
-        val scale = displayedWidthPx / bitmap.width
-        val displayedHeightPx = bitmap.height * scale
-        val displayedHeightDp = with(density) { displayedHeightPx.toDp() }
+        // Fit the whole page inside the available area (width *and* height),
+        // so tall pages are not cut off at the bottom.
+        val scale = fitScale(bitmap, with(density) { maxWidth.toPx() }, with(density) { maxHeight.toPx() })
+        val displayedWidthDp = with(density) { (bitmap.width * scale).toDp() }
+        val displayedHeightDp = with(density) { (bitmap.height * scale).toDp() }
         val handleSizePx = with(density) { HANDLE_SIZE_DP.dp.toPx() }
 
         Box(
             modifier = Modifier
-                .width(maxWidth)
+                .width(displayedWidthDp)
                 .height(displayedHeightDp)
         ) {
             Image(
@@ -185,11 +225,12 @@ private fun CropCanvas(
                 centerPx = Offset(displayedLeft, displayedTop),
                 handleSizePx = handleSizePx,
                 onDrag = { dragAmountPx ->
-                    val newLeft = (cropRect.left + dragAmountPx.x / scale)
-                        .coerceIn(0f, cropRect.right - MIN_CROP_SIZE_PX)
-                    val newTop = (cropRect.top + dragAmountPx.y / scale)
-                        .coerceIn(0f, cropRect.bottom - MIN_CROP_SIZE_PX)
-                    onCropRectChanged(cropRect.copy(left = newLeft, top = newTop))
+                    val rect = currentRect
+                    val newLeft = (rect.left + dragAmountPx.x / scale)
+                        .coerceIn(0f, (rect.right - MIN_CROP_SIZE_PX).coerceAtLeast(0f))
+                    val newTop = (rect.top + dragAmountPx.y / scale)
+                        .coerceIn(0f, (rect.bottom - MIN_CROP_SIZE_PX).coerceAtLeast(0f))
+                    currentOnChanged(rect.copy(left = newLeft, top = newTop))
                 }
             )
 
@@ -197,11 +238,14 @@ private fun CropCanvas(
                 centerPx = Offset(displayedRight, displayedBottom),
                 handleSizePx = handleSizePx,
                 onDrag = { dragAmountPx ->
-                    val newRight = (cropRect.right + dragAmountPx.x / scale)
-                        .coerceIn(cropRect.left + MIN_CROP_SIZE_PX, bitmap.width.toFloat())
-                    val newBottom = (cropRect.bottom + dragAmountPx.y / scale)
-                        .coerceIn(cropRect.top + MIN_CROP_SIZE_PX, bitmap.height.toFloat())
-                    onCropRectChanged(cropRect.copy(right = newRight, bottom = newBottom))
+                    val rect = currentRect
+                    val maxRight = bitmap.width.toFloat()
+                    val maxBottom = bitmap.height.toFloat()
+                    val newRight = (rect.right + dragAmountPx.x / scale)
+                        .coerceIn((rect.left + MIN_CROP_SIZE_PX).coerceAtMost(maxRight), maxRight)
+                    val newBottom = (rect.bottom + dragAmountPx.y / scale)
+                        .coerceIn((rect.top + MIN_CROP_SIZE_PX).coerceAtMost(maxBottom), maxBottom)
+                    currentOnChanged(rect.copy(right = newRight, bottom = newBottom))
                 }
             )
         }
@@ -215,6 +259,7 @@ private fun CropHandle(
     handleSizePx: Float,
     onDrag: (Offset) -> Unit
 ) {
+    val currentOnDrag by rememberUpdatedState(onDrag)
     Box(
         modifier = Modifier
             .offset {
@@ -227,7 +272,7 @@ private fun CropHandle(
             .pointerInput(Unit) {
                 detectDragGestures { change, dragAmount ->
                     change.consume()
-                    onDrag(dragAmount)
+                    currentOnDrag(dragAmount)
                 }
             }
     ) {
@@ -237,3 +282,4 @@ private fun CropHandle(
         }
     }
 }
+

@@ -2,6 +2,7 @@ package com.akik.pdfviewer.ui.viewer
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.akik.pdfviewer.R
 
@@ -54,8 +56,19 @@ fun PdfViewerScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    if (uiState.pageCount > 0) {
-                        Text(stringResource(R.string.viewer_page_count, uiState.pageCount))
+                    Column {
+                        Text(
+                            text = uiState.title,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        if (uiState.pageCount > 0) {
+                            Text(
+                                text = stringResource(R.string.viewer_page_count, uiState.pageCount),
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
                     }
                 },
                 navigationIcon = {

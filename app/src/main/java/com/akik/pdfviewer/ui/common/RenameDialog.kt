@@ -38,6 +38,7 @@ fun RenameDialog(
                     val messageRes = when (error) {
                         RenameError.EMPTY_NAME -> R.string.rename_error_empty
                         RenameError.DUPLICATE_NAME -> R.string.rename_error_duplicate
+                        RenameError.FAILED -> R.string.rename_error_failed
                         null -> null
                     }
                     messageRes?.let { Text(stringResource(it)) }

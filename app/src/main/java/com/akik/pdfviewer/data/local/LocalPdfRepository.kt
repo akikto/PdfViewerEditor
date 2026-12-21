@@ -41,17 +41,28 @@ class LocalPdfRepository(
         withContext(Dispatchers.IO) {
             runCatching {
                 val baseName = suggestedName
-                    ?.substringBeforeLast(".pdf")
+                    ?.trim()
+                    ?.let { name ->
+                        if (name.endsWith(".pdf", ignoreCase = true)) name.dropLast(4) else name
+                    }
                     ?.trim()
                     ?.ifBlank { null }
                     ?: "Imported PDF"
                 val targetFile = storage.uniqueFileFor(baseName)
 
-                appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
-                    targetFile.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
-                } ?: error("Unable to open the selected file")
+                try {
+                    appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
+                        targetFile.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    } ?: error("Unable to open the selected file")
+
+                    require(PdfStorage.looksLikePdf(targetFile)) { "The selected file is not a valid PDF" }
+                } catch (e: Throwable) {
+                    // Never leave a half-copied or non-PDF file in the list.
+                    targetFile.delete()
+                    throw e
+                }
 
                 targetFile.toPdfFile().also { refresh() }
             }
@@ -74,6 +85,21 @@ class LocalPdfRepository(
                 }
 
                 targetFile.toPdfFile().also { refresh() }
+            }
+        }
+
+    override suspend fun deletePdf(pdfFile: PdfFile): Result<Unit> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val file = File(pdfFile.id)
+                // Only ever delete files inside the app's own PDFs folder.
+                require(file.parentFile?.canonicalPath == storage.pdfsDir.canonicalPath) {
+                    "This file is not managed by the app"
+                }
+                if (file.exists()) {
+                    require(file.delete()) { "Could not delete the file" }
+                }
+                refresh()
             }
         }
 

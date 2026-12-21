@@ -27,4 +27,13 @@ object PdfOperationNaming {
 
     /** e.g. editOutputName("Report") -> "Report (edited)" */
     fun editOutputName(sourceBaseName: String): String = "$sourceBaseName (edited)"
+
+    /** e.g. rotateOutputName("Report") -> "Report (rotated)" */
+    fun rotateOutputName(sourceBaseName: String): String = "$sourceBaseName (rotated)"
+
+    /** e.g. deletePagesOutputName("Report") -> "Report (pages removed)" */
+    fun deletePagesOutputName(sourceBaseName: String): String = "$sourceBaseName (pages removed)"
+
+    /** e.g. organizeOutputName("Report") -> "Report (organized)" */
+    fun organizeOutputName(sourceBaseName: String): String = "$sourceBaseName (organized)"
 }

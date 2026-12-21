@@ -16,23 +16,42 @@ class FileListViewModel(
     private val repository: PdfRepository
 ) : ViewModel() {
 
+    /** Small holder so the main combine() stays within the 5-flow overload. */
+    private data class DialogState(
+        val renameTarget: PdfFile? = null,
+        val renameError: RenameError? = null,
+        val deleteTarget: PdfFile? = null
+    )
+
+    private data class SearchState(val query: String = "", val isActive: Boolean = false)
+
     private val isLoading = MutableStateFlow(false)
-    private val renameTarget = MutableStateFlow<PdfFile?>(null)
-    private val renameError = MutableStateFlow<RenameError?>(null)
+    private val dialogState = MutableStateFlow(DialogState())
+    private val searchState = MutableStateFlow(SearchState())
     private val userMessage = MutableStateFlow<String?>(null)
 
     val uiState: StateFlow<FileListUiState> = combine(
         repository.pdfFiles,
         isLoading,
-        renameTarget,
-        renameError,
+        dialogState,
+        searchState,
         userMessage
-    ) { files, loading, target, error, message ->
+    ) { files, loading, dialogs, search, message ->
+        val query = search.query.trim()
+        val filtered = if (query.isEmpty()) {
+            files
+        } else {
+            files.filter { it.displayName.contains(query, ignoreCase = true) }
+        }
         FileListUiState(
-            files = files,
+            files = filtered,
+            hasNoFilesAtAll = files.isEmpty(),
             isLoading = loading,
-            renameTarget = target,
-            renameError = error,
+            searchQuery = search.query,
+            isSearchActive = search.isActive,
+            renameTarget = dialogs.renameTarget,
+            renameError = dialogs.renameError,
+            deleteTarget = dialogs.deleteTarget,
             userMessage = message
         )
     }.stateIn(
@@ -58,40 +77,73 @@ class FileListViewModel(
             isLoading.value = true
             val result = repository.importPdf(uri, suggestedName)
             isLoading.value = false
-            userMessage.value = if (result.isSuccess) {
-                null // Success is visible immediately as a new list item; no extra toast needed.
-            } else {
-                result.exceptionOrNull()?.message ?: "Import failed"
-            }
+            // Success is visible immediately as a new list item; only failures need a message.
+            result.exceptionOrNull()?.let { userMessage.value = it.message ?: "Import failed" }
         }
     }
 
+    // ---- Search ----
+
+    fun openSearch() {
+        searchState.value = searchState.value.copy(isActive = true)
+    }
+
+    fun updateSearchQuery(query: String) {
+        searchState.value = searchState.value.copy(query = query)
+    }
+
+    fun closeSearch() {
+        searchState.value = SearchState()
+    }
+
+    // ---- Rename ----
+
     fun startRename(pdfFile: PdfFile) {
-        renameError.value = null
-        renameTarget.value = pdfFile
+        dialogState.value = dialogState.value.copy(renameTarget = pdfFile, renameError = null)
     }
 
     fun cancelRename() {
-        renameTarget.value = null
-        renameError.value = null
+        dialogState.value = dialogState.value.copy(renameTarget = null, renameError = null)
     }
 
     fun confirmRename(newName: String) {
-        val target = renameTarget.value ?: return
+        val target = dialogState.value.renameTarget ?: return
         val trimmed = newName.trim()
         if (trimmed.isEmpty()) {
-            renameError.value = RenameError.EMPTY_NAME
+            dialogState.value = dialogState.value.copy(renameError = RenameError.EMPTY_NAME)
             return
         }
 
         viewModelScope.launch {
             val result = repository.renamePdf(target, trimmed)
-            if (result.isSuccess) {
-                renameTarget.value = null
-                renameError.value = null
+            dialogState.value = if (result.isSuccess) {
+                dialogState.value.copy(renameTarget = null, renameError = null)
             } else {
-                renameError.value = RenameError.DUPLICATE_NAME
+                val isDuplicate = result.exceptionOrNull()?.message?.contains("already exists") == true
+                dialogState.value.copy(
+                    renameError = if (isDuplicate) RenameError.DUPLICATE_NAME else RenameError.FAILED
+                )
             }
+        }
+    }
+
+    // ---- Delete ----
+
+    fun startDelete(pdfFile: PdfFile) {
+        dialogState.value = dialogState.value.copy(deleteTarget = pdfFile)
+    }
+
+    fun cancelDelete() {
+        dialogState.value = dialogState.value.copy(deleteTarget = null)
+    }
+
+    fun confirmDelete() {
+        val target = dialogState.value.deleteTarget ?: return
+        dialogState.value = dialogState.value.copy(deleteTarget = null)
+        viewModelScope.launch {
+            repository.deletePdf(target)
+                .onSuccess { userMessage.value = "\"${target.displayName}\" deleted" }
+                .onFailure { userMessage.value = it.message ?: "Delete failed" }
         }
     }
 

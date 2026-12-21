@@ -18,6 +18,18 @@
     <string name="rename_dialog_cancel">Cancel</string>
     <string name="rename_error_empty">File name cannot be empty</string>
     <string name="rename_error_duplicate">A file with this name already exists</string>
+    <string name="rename_error_failed">Could not rename this file</string>
+
+    <!-- Search -->
+    <string name="search">Search</string>
+    <string name="search_hint">Search PDFs</string>
+    <string name="search_clear">Clear search</string>
+    <string name="search_no_results">No PDFs match \"%1$s\"</string>
+
+    <!-- Delete -->
+    <string name="action_delete">Delete</string>
+    <string name="delete_dialog_title">Delete PDF?</string>
+    <string name="delete_dialog_message">\"%1$s\" will be permanently deleted from this app. This cannot be undone.</string>
 
     <!-- Viewer screen -->
     <string name="viewer_loading">Loading PDF…</string>
@@ -49,11 +61,14 @@
     <!-- Crop screen -->
     <string name="crop_title">Crop PDF</string>
     <string name="crop_action">Apply crop</string>
+    <string name="crop_apply_all_pages">Apply to all pages</string>
     <string name="crop_success">Cropped PDF created</string>
 
     <!-- Add text (Edit) screen -->
     <string name="edit_text_title">Add Text</string>
-    <string name="edit_text_hint">Type text, then drag it into place</string>
+    <string name="edit_text_hint">Text (drag the preview into place)</string>
+    <string name="edit_text_placeholder">Your text</string>
+    <string name="edit_text_font_size">%1$d pt</string>
     <string name="edit_text_action">Save</string>
     <string name="edit_text_success">PDF with added text created</string>
 
@@ -64,8 +79,24 @@
     <string name="scan_pages_captured">%1$d page(s) captured</string>
     <string name="scan_success">Scanned PDF created</string>
     <string name="scan_camera_permission_needed">Camera permission is needed to scan pages</string>
+    <string name="scan_no_camera_app">No camera app is available on this device</string>
+
+    <!-- Organize pages screen -->
+    <string name="organize_title">Organize pages</string>
+    <string name="organize_selected_count">%1$d selected</string>
+    <string name="organize_select_all">Select all</string>
+    <string name="organize_save">Save</string>
+    <string name="organize_rotate_left">Rotate left</string>
+    <string name="organize_rotate_right">Rotate right</string>
+    <string name="organize_delete_restore">Delete / restore</string>
+    <string name="organize_hint">Tap pages to select them, then rotate or delete. Save creates a new PDF.</string>
+    <string name="organize_page_label">Page %1$d</string>
+    <string name="organize_marked_deleted">Marked for deletion</string>
 
     <!-- Shared -->
+    <string name="page_previous">Previous page</string>
+    <string name="page_next">Next page</string>
+    <string name="action_organize_pages">Organize pages</string>
     <string name="action_split">Split</string>
     <string name="action_crop">Crop</string>
     <string name="action_add_text">Add text</string>

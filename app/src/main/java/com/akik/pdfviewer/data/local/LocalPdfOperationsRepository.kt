@@ -4,6 +4,7 @@ import android.content.Context
 import com.akik.pdfviewer.data.pdf.ops.PdfCropEngine
 import com.akik.pdfviewer.data.pdf.ops.PdfMergeEngine
 import com.akik.pdfviewer.data.pdf.ops.PdfOperationNaming
+import com.akik.pdfviewer.data.pdf.ops.PdfPageEditEngine
 import com.akik.pdfviewer.data.pdf.ops.PdfSplitEngine
 import com.akik.pdfviewer.data.pdf.ops.PdfTextEditEngine
 import com.akik.pdfviewer.data.pdf.ops.ScanToPdfEngine
@@ -29,7 +30,8 @@ class LocalPdfOperationsRepository(
     private val splitEngine: PdfSplitEngine = PdfSplitEngine(),
     private val cropEngine: PdfCropEngine = PdfCropEngine(),
     private val textEditEngine: PdfTextEditEngine = PdfTextEditEngine(context.applicationContext),
-    private val scanEngine: ScanToPdfEngine = ScanToPdfEngine()
+    private val scanEngine: ScanToPdfEngine = ScanToPdfEngine(),
+    private val pageEditEngine: PdfPageEditEngine = PdfPageEditEngine()
 ) : PdfOperationsRepository {
 
     override suspend fun mergePdfs(orderedSourceFiles: List<PdfFile>, desiredName: String?): Result<PdfFile> {
@@ -52,12 +54,16 @@ class LocalPdfOperationsRepository(
             .also { if (it.isSuccess) pdfRepository.refresh() }
     }
 
-    override suspend fun cropPdfPage(sourceFile: PdfFile, pageIndex: Int, cropRect: CropRectTopLeft): Result<PdfFile> {
+    override suspend fun cropPdfPages(
+        sourceFile: PdfFile,
+        pageIndices: List<Int>,
+        cropRect: CropRectTopLeft
+    ): Result<PdfFile> {
         val inputFile = File(sourceFile.id)
         val baseName = PdfOperationNaming.cropOutputName(sourceFile.displayName)
         val outputFile = storage.uniqueFileFor(baseName)
 
-        return cropEngine.cropPages(inputFile, listOf(pageIndex), cropRect, outputFile)
+        return cropEngine.cropPages(inputFile, pageIndices, cropRect, outputFile)
             .mapCatching { outputFile.toPdfFile() }
             .also { if (it.isSuccess) pdfRepository.refresh() }
     }
@@ -68,13 +74,14 @@ class LocalPdfOperationsRepository(
         text: String,
         xPt: Float,
         yPt: Float,
-        fontSizePt: Float
+        fontSizePt: Float,
+        colorRgb: Int
     ): Result<PdfFile> {
         val inputFile = File(sourceFile.id)
         val baseName = PdfOperationNaming.editOutputName(sourceFile.displayName)
         val outputFile = storage.uniqueFileFor(baseName)
 
-        return textEditEngine.addText(inputFile, pageIndex, text, xPt, yPt, fontSizePt, outputFile)
+        return textEditEngine.addText(inputFile, pageIndex, text, xPt, yPt, fontSizePt, outputFile, colorRgb)
             .mapCatching { outputFile.toPdfFile() }
             .also { if (it.isSuccess) pdfRepository.refresh() }
     }
@@ -84,6 +91,37 @@ class LocalPdfOperationsRepository(
         val outputFile = storage.uniqueFileFor(baseName)
 
         return scanEngine.createFromImages(orderedImageFiles, outputFile)
+            .mapCatching { outputFile.toPdfFile() }
+            .also { if (it.isSuccess) pdfRepository.refresh() }
+    }
+
+    override suspend fun rotatePages(sourceFile: PdfFile, pageIndices: List<Int>, degrees: Int): Result<PdfFile> {
+        val inputFile = File(sourceFile.id)
+        val outputFile = storage.uniqueFileFor(PdfOperationNaming.rotateOutputName(sourceFile.displayName))
+
+        return pageEditEngine.rotatePages(inputFile, pageIndices, degrees, outputFile)
+            .mapCatching { outputFile.toPdfFile() }
+            .also { if (it.isSuccess) pdfRepository.refresh() }
+    }
+
+    override suspend fun deletePages(sourceFile: PdfFile, pageIndices: List<Int>): Result<PdfFile> {
+        val inputFile = File(sourceFile.id)
+        val outputFile = storage.uniqueFileFor(PdfOperationNaming.deletePagesOutputName(sourceFile.displayName))
+
+        return pageEditEngine.deletePages(inputFile, pageIndices, outputFile)
+            .mapCatching { outputFile.toPdfFile() }
+            .also { if (it.isSuccess) pdfRepository.refresh() }
+    }
+
+    override suspend fun organizePages(
+        sourceFile: PdfFile,
+        rotations: Map<Int, Int>,
+        deletions: Set<Int>
+    ): Result<PdfFile> {
+        val inputFile = File(sourceFile.id)
+        val outputFile = storage.uniqueFileFor(PdfOperationNaming.organizeOutputName(sourceFile.displayName))
+
+        return pageEditEngine.applyPageChanges(inputFile, rotations, deletions, outputFile)
             .mapCatching { outputFile.toPdfFile() }
             .also { if (it.isSuccess) pdfRepository.refresh() }
     }

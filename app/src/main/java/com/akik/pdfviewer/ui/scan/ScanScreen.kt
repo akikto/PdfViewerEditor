@@ -1,6 +1,7 @@
 package com.akik.pdfviewer.ui.scan
 
 import android.Manifest
+import android.widget.Toast
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -72,12 +73,16 @@ fun ScanScreen(
     ) { success -> viewModel.onCaptureResult(success) }
 
     var pendingPermissionCapture by remember { mutableStateOf(false) }
+    val permissionDeniedMessage = stringResource(R.string.scan_camera_permission_needed)
+    val noCameraMessage = stringResource(R.string.scan_no_camera_app)
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted && pendingPermissionCapture) {
             captureLauncher.launch(viewModel.prepareNextCaptureUri())
+        } else if (!granted) {
+            Toast.makeText(context, permissionDeniedMessage, Toast.LENGTH_LONG).show()
         }
         pendingPermissionCapture = false
     }
@@ -86,7 +91,11 @@ fun ScanScreen(
         val hasPermission = context.checkSelfPermission(Manifest.permission.CAMERA) ==
             PackageManager.PERMISSION_GRANTED
         if (hasPermission) {
-            captureLauncher.launch(viewModel.prepareNextCaptureUri())
+            try {
+                captureLauncher.launch(viewModel.prepareNextCaptureUri())
+            } catch (_: android.content.ActivityNotFoundException) {
+                Toast.makeText(context, noCameraMessage, Toast.LENGTH_LONG).show()
+            }
         } else {
             pendingPermissionCapture = true
             permissionLauncher.launch(Manifest.permission.CAMERA)

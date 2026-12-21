@@ -30,6 +30,9 @@ interface PdfRepository {
     /** Renames [pdfFile] to [newDisplayName] (the `.pdf` extension is managed automatically). */
     suspend fun renamePdf(pdfFile: PdfFile, newDisplayName: String): Result<PdfFile>
 
+    /** Permanently deletes [pdfFile] from local storage. */
+    suspend fun deletePdf(pdfFile: PdfFile): Result<Unit>
+
     /** Returns the raw [File] on disk for a given [pdfFile], for rendering or editing. */
     fun getFile(pdfFile: PdfFile): File
 

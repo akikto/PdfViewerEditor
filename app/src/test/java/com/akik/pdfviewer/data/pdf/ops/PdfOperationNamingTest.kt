@@ -46,4 +46,11 @@ class PdfOperationNamingTest {
 
         assertEquals("Invoice (edited)", name)
     }
+
+    @Test
+    fun `rotate, delete-pages and organize names describe the change`() {
+        assertEquals("Report (rotated)", PdfOperationNaming.rotateOutputName("Report"))
+        assertEquals("Report (pages removed)", PdfOperationNaming.deletePagesOutputName("Report"))
+        assertEquals("Report (organized)", PdfOperationNaming.organizeOutputName("Report"))
+    }
 }

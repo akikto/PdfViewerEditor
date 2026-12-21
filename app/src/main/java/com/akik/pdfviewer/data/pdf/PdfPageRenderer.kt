@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -28,8 +30,15 @@ class PdfPageRenderer(private val file: File) {
     private val renderMutex = Mutex()
 
     // Small in-memory cache so re-scrolling to a page already rendered at the
-    // same width doesn't re-decode it. Keyed by "pageIndex:targetWidth".
-    private val bitmapCache = object : LruCache<String, Bitmap>(CACHE_SIZE_ENTRIES) {}
+    // same width doesn't re-decode it. Keyed by "pageIndex:targetWidth" and
+    // limited by total bitmap bytes (not entry count), so large pages on
+    // low-memory devices can't exhaust the heap.
+    private val bitmapCache = object : LruCache<String, Bitmap>(cacheSizeBytes()) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount
+    }
+
+    @Volatile
+    private var isClosed = false
 
     suspend fun open(): Result<Int> = withContext(Dispatchers.IO) {
         runCatching {
@@ -57,6 +66,8 @@ class PdfPageRenderer(private val file: File) {
 
                 runCatching {
                     val renderer = pdfRenderer ?: error("Renderer is not open")
+                    require(pageIndex in 0 until renderer.pageCount) { "Page ${pageIndex + 1} does not exist" }
+                    require(targetWidthPx > 0) { "Invalid render width" }
                     renderer.openPage(pageIndex).use { page ->
                         val scale = targetWidthPx.toFloat() / page.width
                         val targetHeightPx = (page.height * scale).toInt().coerceAtLeast(1)
@@ -93,15 +104,30 @@ class PdfPageRenderer(private val file: File) {
             }
         }
 
+    /**
+     * Releases the renderer. Safe to call while a render is still running:
+     * the actual close waits for the render mutex on a background thread, so
+     * an in-flight `openPage`/`render` never sees a closed renderer.
+     */
     fun close() {
-        bitmapCache.evictAll()
-        pdfRenderer?.close()
-        parcelFileDescriptor?.close()
-        pdfRenderer = null
-        parcelFileDescriptor = null
+        if (isClosed) return
+        isClosed = true
+        CoroutineScope(Dispatchers.IO).launch {
+            renderMutex.withLock {
+                bitmapCache.evictAll()
+                runCatching { pdfRenderer?.close() }
+                runCatching { parcelFileDescriptor?.close() }
+                pdfRenderer = null
+                parcelFileDescriptor = null
+            }
+        }
     }
 
     private companion object {
-        const val CACHE_SIZE_ENTRIES = 12
+        /** Up to 1/8 of the app's max heap, capped at 48 MB. */
+        fun cacheSizeBytes(): Int {
+            val maxHeap = Runtime.getRuntime().maxMemory()
+            return minOf(maxHeap / 8, 48L * 1024 * 1024).toInt()
+        }
     }
 }
